@@ -219,9 +219,12 @@ async function saveFromDesktop(event) {
       saveMessage.classList.add("error");
       saveMessage.hidden = false;
     }
-  } catch {
+  } catch (error) {
     downloadLabel.textContent = "重新选择保存位置";
-    saveMessage.textContent = "无法打开系统保存窗口，请重启应用后重试。";
+    const reason = error instanceof Error ? error.message.trim() : "";
+    saveMessage.textContent = reason
+      ? `无法打开系统保存窗口：${reason}`
+      : "无法打开系统保存窗口，请重启应用后重试。";
     saveMessage.classList.add("error");
     saveMessage.hidden = false;
   } finally {

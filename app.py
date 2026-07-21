@@ -32,6 +32,23 @@ JOB_TTL_SECONDS = 2 * 60 * 60
 CHUNK_SIZE = 1024 * 1024
 
 
+def _content_security_policy(*, desktop_mode: bool) -> str:
+    # pywebview 6 creates exposed API functions with JavaScript's Function
+    # constructor. Permit that only for the explicitly marked desktop page;
+    # the regular browser UI keeps the stricter policy.
+    script_policy = (
+        "script-src 'self' 'unsafe-eval'; "
+        if desktop_mode
+        else "script-src 'self'; "
+    )
+    return (
+        "default-src 'self'; style-src 'self'; "
+        f"{script_policy}"
+        "img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; "
+        "base-uri 'none'"
+    )
+
+
 @dataclass
 class Job:
     job_id: str
@@ -164,7 +181,7 @@ def _run_job(job: Job) -> None:
 
 
 class PdfCompressorHandler(BaseHTTPRequestHandler):
-    server_version = "LightPDF/2.0.1"
+    server_version = "LightPDF/0.2.0"
 
     def log_message(self, format_string: str, *args: object) -> None:
         # PyInstaller's windowed mode intentionally has no stdout stream.
@@ -306,7 +323,9 @@ class PdfCompressorHandler(BaseHTTPRequestHandler):
                 self._send_download(job)
                 return
 
-        self._send_static(parsed.path)
+        query = parse_qs(parsed.query)
+        desktop_mode = query.get("desktop", [""])[0] == "1"
+        self._send_static(parsed.path, desktop_mode=desktop_mode)
 
     def _send_download(self, job: Job) -> None:
         if job.status != "done" or not job.output_path.is_file():
@@ -328,7 +347,12 @@ class PdfCompressorHandler(BaseHTTPRequestHandler):
         with job.output_path.open("rb") as handle:
             shutil.copyfileobj(handle, self.wfile, length=CHUNK_SIZE)
 
-    def _send_static(self, request_path: str) -> None:
+    def _send_static(
+        self,
+        request_path: str,
+        *,
+        desktop_mode: bool = False,
+    ) -> None:
         relative = "index.html" if request_path in {"", "/"} else unquote(
             request_path.lstrip("/")
         )
@@ -353,9 +377,7 @@ class PdfCompressorHandler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'self'; script-src 'self'; "
-            "img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; "
-            "base-uri 'none'",
+            _content_security_policy(desktop_mode=desktop_mode),
         )
         self.end_headers()
         self.wfile.write(body)
