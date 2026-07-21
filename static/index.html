@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="快速、本地、可选档位的 PDF 压缩工具。" />
+    <title>轻压 PDF — 快速压缩 PDF</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="轻压 PDF 首页">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 28 28"><path d="M7 3h9l5 5v17H7zM16 3v5h5M10 15h8M10 19h6" /></svg>
+        </span>
+        轻压 PDF
+      </a>
+      <span class="local-pill"><i></i>文件仅在本机处理</span>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <h1 id="page-title">压缩 PDF</h1>
+        <p>选择适合的体积与画质，快速生成可下载文件</p>
+      </section>
+
+      <section class="tool-card" aria-label="PDF 压缩工具">
+        <div id="idle-view" class="view active">
+          <div
+            id="drop-zone"
+            class="drop-zone"
+            role="button"
+            tabindex="0"
+            aria-label="选择或拖入 PDF 文件"
+          >
+            <input id="file-input" type="file" accept="application/pdf,.pdf" hidden />
+            <div class="drop-icon" aria-hidden="true">
+              <svg viewBox="0 0 40 40"><path d="M10 3h13l8 8v26H10zM23 3v8h8M20 29V16m-5 5 5-5 5 5" /></svg>
+            </div>
+            <button id="choose-button" class="orange-button choose-button" type="button">选择 PDF 文件</button>
+            <p>或将文件拖放到这里</p>
+            <small>支持最大 1GB 的 PDF</small>
+          </div>
+
+          <div id="file-panel" hidden>
+            <div class="file-row">
+              <span class="pdf-badge">PDF</span>
+              <span class="file-info">
+                <strong id="file-name"></strong>
+                <small id="file-size"></small>
+              </span>
+              <button id="remove-file" class="remove-button" type="button" aria-label="移除文件">×</button>
+            </div>
+
+            <fieldset class="preset-fieldset">
+              <legend>选择压缩强度</legend>
+              <div class="preset-grid">
+                <label class="preset-card selected" data-preset-card="clear">
+                  <input type="radio" name="preset" value="clear" checked />
+                  <span class="radio-dot"></span>
+                  <strong>清晰</strong>
+                  <small>适合演示与阅读</small>
+                  <b id="estimate-clear">—</b>
+                </label>
+                <label class="preset-card" data-preset-card="balanced">
+                  <input type="radio" name="preset" value="balanced" />
+                  <span class="radio-dot"></span>
+                  <strong>均衡</strong>
+                  <small>适合邮件和分享</small>
+                  <b id="estimate-balanced">—</b>
+                </label>
+                <label class="preset-card" data-preset-card="extreme">
+                  <input type="radio" name="preset" value="extreme" />
+                  <span class="radio-dot"></span>
+                  <strong>极致</strong>
+                  <small>适合严格上传限制</small>
+                  <b id="estimate-extreme">≤ 2 MB</b>
+                </label>
+              </div>
+            </fieldset>
+
+            <button id="compress-button" class="orange-button compress-button" type="button">
+              开始压缩
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="progress-view" class="view" aria-live="polite">
+          <span class="processing-icon" aria-hidden="true">
+            <svg viewBox="0 0 44 44"><path d="M12 3h13l8 8v30H12zM25 3v8h8M17 23h11M17 29h8" /></svg>
+          </span>
+          <h2>正在压缩 PDF</h2>
+          <p id="progress-message">正在读取文件…</p>
+          <div class="progress-line"><span id="progress-bar"></span></div>
+          <div class="progress-meta"><span id="progress-detail">请保持页面打开</span><strong><span id="progress-value">0</span>%</strong></div>
+        </div>
+
+        <div id="result-view" class="view" aria-live="polite">
+          <span class="success-icon" aria-hidden="true">
+            <svg viewBox="0 0 44 44"><path d="m12 23 7 7 14-16" /></svg>
+          </span>
+          <h2>压缩完成</h2>
+          <p>文件已通过大小与页数校验</p>
+          <div class="result-box">
+            <div><span>原文件</span><strong id="before-size">—</strong></div>
+            <i>→</i>
+            <div><span>压缩后</span><strong id="after-size">—</strong></div>
+          </div>
+          <div class="result-details">
+            <span id="result-preset">—</span>
+            <span id="page-count">—</span>
+            <span id="saved-percent">—</span>
+          </div>
+          <p id="result-warning" class="warning" hidden></p>
+          <a id="download-button" class="orange-button download-button" href="#" download>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m-4-4 4 4 4-4M3 17h14" /></svg>
+            <span id="download-label">下载压缩后的 PDF</span>
+          </a>
+          <p id="save-message" class="save-message" hidden></p>
+          <button id="another-button" class="link-button" type="button">压缩另一个文件</button>
+        </div>
+
+        <div id="error-view" class="view" aria-live="assertive">
+          <span class="error-icon">!</span>
+          <h2>压缩失败</h2>
+          <p id="error-message"></p>
+          <button id="retry-button" class="orange-button compress-button" type="button">重新选择文件</button>
+        </div>
+      </section>
+
+      <p class="privacy-line">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 8V6a4 4 0 0 1 8 0v2M3.5 8h11v8h-11z" /></svg>
+        本地处理 · 不上传云端 · 任务结束后自动清理
+      </p>
+    </main>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>

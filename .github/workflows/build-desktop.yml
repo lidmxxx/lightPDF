@@ -1,0 +1,94 @@
+name: Build desktop apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Source audit and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Audit tracked repository files
+        run: python scripts/check_repository.py
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  macos:
+    name: Build macOS app
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-14
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-desktop.txt
+      - name: Install desktop dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-desktop.txt
+      - name: Generate icon and build app
+        run: |
+          python packaging/generate_icons.py
+          python -m PyInstaller --noconfirm --clean packaging/lightpdf_macos.spec
+          ditto -c -k --sequesterRsrc --keepParent "dist/轻压 PDF.app" "dist/LightPDF-macOS.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LightPDF-macOS
+          path: dist/LightPDF-macOS.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Build Windows app
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-desktop.txt
+      - name: Install desktop dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-desktop.txt
+      - name: Generate icon and build executable
+        shell: pwsh
+        run: |
+          python packaging\generate_icons.py
+          python -m PyInstaller --noconfirm --clean packaging\lightpdf_windows.spec
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LightPDF-Windows
+          path: dist/LightPDF.exe
+          if-no-files-found: error
+          retention-days: 14

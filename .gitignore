@@ -1,0 +1,46 @@
+# Operating systems and editors
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+
+# Python caches, test output, and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.venv/
+venv/
+env/
+.build-venv/
+*.egg-info/
+
+# Local runtime data and user documents
+tmp/
+output/
+*.[pP][dD][fF]
+*.log
+
+# Generated desktop assets and build products
+packaging/assets/
+build/
+dist/
+*.app/
+*.exe
+*.msi
+*.dmg
+*.pkg
+*.zip
+*.7z
+*.rar
+*.whl
