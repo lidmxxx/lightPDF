@@ -5,9 +5,11 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 from pypdf import PdfReader, PdfWriter
+from reportlab import rl_config
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
@@ -198,6 +200,37 @@ class PdfCompressorTests(unittest.TestCase):
         self.assertEqual(estimate_target_bytes(source_size, "balanced"), 5_220_000)
         self.assertEqual(estimate_target_bytes(source_size, "extreme"), 1_950_000)
         self.assertLess(PRESETS["extreme"].max_bytes, 2_000_000)
+
+    def test_clear_target_caps_only_large_estimates(self) -> None:
+        self.assertEqual(estimate_target_bytes(90_000, "clear"), 90_000)
+        self.assertEqual(estimate_target_bytes(55_555_550, "clear"), 19_999_998)
+        self.assertEqual(estimate_target_bytes(55_555_560, "clear"), 20_000_000)
+        self.assertEqual(estimate_target_bytes(1_000_000_000, "clear"), 20_000_000)
+        self.assertEqual(estimate_target_bytes(1_000_000_000, "balanced"), 180_000_000)
+
+    def test_clear_preset_limits_output_to_twenty_mb_at_full_resolution(self) -> None:
+        # Keep the sample size independent of ReportLab's global encoding setting.
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(rl_config, "useA85", False),
+        ):
+            root = Path(directory)
+            source = root / "large.pdf"
+            output = root / "clear.pdf"
+            _make_image_heavy_pdf(source, pages=10)
+            self.assertGreater(source.stat().st_size * PRESETS["clear"].ratio, 20_000_000)
+
+            result = compress_pdf(source, output, preset="clear")
+
+            self.assertEqual(result.target_size, 20_000_000)
+            self.assertLessEqual(output.stat().st_size, 20_000_000)
+            pages = PdfReader(str(output)).pages
+            self.assertEqual(len(pages), 10)
+            # The 595 × 842 pt sample still fits at 180 DPI.
+            for page in pages:
+                xobjects = page["/Resources"]["/XObject"]
+                raster = next(iter(xobjects.values())).get_object()
+                self.assertEqual((raster["/Width"], raster["/Height"]), (1488, 2105))
 
     def test_extreme_preset_is_strictly_below_two_megabytes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
