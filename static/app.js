@@ -17,7 +17,7 @@ const views = {
 };
 
 const presetRules = {
-  clear: { ratio: 0.36 },
+  clear: { ratio: 0.36, maxBytes: 20_000_000 },
   balanced: { ratio: 0.18 },
   extreme: { ratio: 0.07, maxBytes: 1_950_000 },
 };
@@ -106,10 +106,17 @@ function estimatedBytes(size, preset) {
   return Math.min(size, target);
 }
 
+function formatTarget(bytes, preset) {
+  const prefix = bytes === presetRules[preset].maxBytes ? "≤" : "约";
+  return `${prefix} ${formatBytes(bytes)}`;
+}
+
 function updateEstimates() {
   if (!selectedFile) return;
-  document.querySelector("#estimate-clear").textContent = `约 ${formatBytes(estimatedBytes(selectedFile.size, "clear"))}`;
-  document.querySelector("#estimate-balanced").textContent = `约 ${formatBytes(estimatedBytes(selectedFile.size, "balanced"))}`;
+  for (const preset of ["clear", "balanced"]) {
+    const target = estimatedBytes(selectedFile.size, preset);
+    document.querySelector(`#estimate-${preset}`).textContent = formatTarget(target, preset);
+  }
   const extreme = estimatedBytes(selectedFile.size, "extreme");
   document.querySelector("#estimate-extreme").textContent = selectedFile.size > 1_950_000
     ? `≤ ${formatBytes(1_950_000)}`
@@ -243,7 +250,7 @@ async function pollJob(jobId) {
       return;
     }
     if (job.status === "error") return showError(job.error);
-    setProgress(job.progress, job.message, `${presetLabels[job.preset]} · 目标约 ${formatBytes(job.target_size)}`);
+    setProgress(job.progress, job.message, `${presetLabels[job.preset]} · 目标 ${formatTarget(job.target_size, job.preset)}`);
     pollTimer = window.setTimeout(() => pollJob(jobId), 450);
   } catch (error) {
     showError(error.message || "连接本地压缩服务失败。");

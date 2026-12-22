@@ -36,6 +36,7 @@ PRESETS: dict[str, CompressionPreset] = {
         ratio=0.36,
         dpi=180,
         jpeg_quality=90,
+        max_bytes=20_000_000,
     ),
     "balanced": CompressionPreset(
         key="balanced",
@@ -446,6 +447,10 @@ def compress_pdf(
                     warning="为优先保证视觉一致和处理速度，页面已合成为图像；文字外观保留，但不再支持复制搜索。",
                 )
 
+        if preset == "clear" and target_bytes == PRESETS["clear"].max_bytes:
+            raise PdfCompressionError(
+                "无法将这份 PDF 压缩到 20 MB 以内，请拆分文件后重试。"
+            )
         raise PdfCompressionError(
             "无法达到所选档位的大小，请选择更高画质档位后重试。"
         )
